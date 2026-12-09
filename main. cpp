@@ -1,0 +1,314 @@
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <vector>
+#include <sstream>
+#include <iomanip>
+#include <limits>
+#include <cmath>
+#include <cstdio>
+#include <cctype>
+
+using namespace std;
+
+struct Account {
+    string accNo;
+    string name;
+    long double balance;
+};
+
+class Bank {
+
+    vector<Account> accounts;
+
+    void loadData() {
+        accounts.clear();
+
+        ifstream file("bank.txt");
+        string line;
+
+        while (getline(file, line)) {
+            stringstream ss(line);
+            Account a;
+            string amount;
+
+            if (getline(ss, a.accNo, '|') &&
+                getline(ss, a.name, '|') &&
+                getline(ss, amount)) {
+
+                stringstream convert(amount);
+
+                if (convert >> a.balance)
+                    accounts.push_back(a);
+            }
+        }
+
+        file.close();
+    }
+
+    void saveData() {
+        ofstream file("bank.txt");
+
+        for (const auto &a : accounts) {
+            file << a.accNo << "|"
+                 << a.name << "|"
+                 << setprecision(numeric_limits<long double>::max_digits10)
+                 << a.balance << endl;
+        }
+
+        file.close();
+    }
+
+    bool validAccount(string number) {
+        if (number.empty() || number.length() > 15)
+            return false;
+
+        for (char c : number) {
+            if (!isdigit(static_cast<unsigned char>(c)))
+                return false;
+        }
+
+        return true;
+    }
+
+    int findAccount(string number) {
+        for (int i = 0; i < accounts.size(); i++) {
+            if (accounts[i].accNo == number)
+                return i;
+        }
+
+        return -1;
+    }
+
+public:
+
+    Bank() {
+        loadData();
+    }
+
+    void createAccount() {
+        Account a;
+
+        cout << "\nEnter Account Number (15 Digits Max): ";
+        cin >> a.accNo;
+
+        if (!validAccount(a.accNo)) {
+            cout << "Invalid Account Number!\n";
+            return;
+        }
+
+        if (findAccount(a.accNo) != -1) {
+            cout << "Account Already Exists!\n";
+            return;
+        }
+
+        cout << "Enter Customer Name: ";
+        cin >> ws;
+        getline(cin, a.name);
+
+        if (a.name.find('|') != string::npos) {
+            cout << "Invalid Name!\n";
+            return;
+        }
+
+        cout << "Enter Initial Balance: ";
+
+        if (!(cin >> a.balance) ||
+            !isfinite(a.balance) || a.balance < 0) {
+            cout << "Invalid Balance!\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return;
+        }
+
+        accounts.push_back(a);
+        saveData();
+
+        cout << "\nAccount Created Successfully!\n";
+    }
+
+    void deposit() {
+        string number;
+        long double amount;
+
+        cout << "\nEnter Account Number: ";
+        cin >> number;
+
+        if (!validAccount(number)) {
+            cout << "Invalid Account Number!\n";
+            return;
+        }
+
+        int index = findAccount(number);
+
+        if (index == -1) {
+            cout << "Account Not Found!\n";
+            return;
+        }
+
+        cout << "Enter Deposit Amount: ";
+
+        if (!(cin >> amount) ||
+            !isfinite(amount) || amount <= 0) {
+            cout << "Invalid Amount!\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return;
+        }
+
+        if (!isfinite(accounts[index].balance + amount)) {
+            cout << "Amount Exceeds Maximum Supported Balance!\n";
+            return;
+        }
+
+        accounts[index].balance += amount;
+        saveData();
+
+        cout << "Deposit Successful!\n";
+    }
+
+    void withdraw() {
+        string number;
+        long double amount;
+
+        cout << "\nEnter Account Number: ";
+        cin >> number;
+
+        if (!validAccount(number)) {
+            cout << "Invalid Account Number!\n";
+            return;
+        }
+
+        int index = findAccount(number);
+
+        if (index == -1) {
+            cout << "Account Not Found!\n";
+            return;
+        }
+
+        cout << "Enter Withdrawal Amount: ";
+
+        if (!(cin >> amount) ||
+            !isfinite(amount) || amount <= 0) {
+            cout << "Invalid Amount!\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return;
+        }
+
+        if (amount > accounts[index].balance) {
+            cout << "Insufficient Balance!\n";
+            return;
+        }
+
+        accounts[index].balance -= amount;
+        saveData();
+
+        cout << "Withdrawal Successful!\n";
+    }
+
+    void checkBalance() {
+        string number;
+
+        cout << "\nEnter Account Number: ";
+        cin >> number;
+
+        if (!validAccount(number)) {
+            cout << "Invalid Account Number!\n";
+            return;
+        }
+
+        int index = findAccount(number);
+
+        if (index == -1) {
+            cout << "Account Not Found!\n";
+            return;
+        }
+
+        cout << "\nAvailable Balance: Rs. "
+             << fixed << setprecision(2)
+             << accounts[index].balance << endl;
+    }
+
+    void displayDetails() {
+        string number;
+
+        cout << "\nEnter Account Number: ";
+        cin >> number;
+
+        if (!validAccount(number)) {
+            cout << "Invalid Account Number!\n";
+            return;
+        }
+
+        int index = findAccount(number);
+
+        if (index == -1) {
+            cout << "Account Not Found!\n";
+            return;
+        }
+
+        cout << "\n===== CUSTOMER DETAILS =====";
+        cout << "\nAccount Number: " << accounts[index].accNo;
+        cout << "\nCustomer Name: " << accounts[index].name;
+        cout << "\nBalance: Rs. "
+             << fixed << setprecision(2)
+             << accounts[index].balance << endl;
+    }
+};
+
+int main() {
+
+    Bank b;
+    int choice;
+
+    do {
+        cout << "\n\n===== BANK MANAGEMENT SYSTEM =====";
+        cout << "\n1. Create Account";
+        cout << "\n2. Deposit Money";
+        cout << "\n3. Withdraw Money";
+        cout << "\n4. Check Balance";
+        cout << "\n5. Display Customer Details";
+        cout << "\n6. Exit";
+
+        cout << "\nEnter Your Choice: ";
+
+        if (!(cin >> choice)) {
+            cout << "Invalid Input!\n";
+            break;
+        }
+
+        switch (choice) {
+
+            case 1:
+                b.createAccount();
+                break;
+
+            case 2:
+                b.deposit();
+                break;
+
+            case 3:
+                b.withdraw();
+                break;
+
+            case 4:
+                b.checkBalance();
+                break;
+
+            case 5:
+                b.displayDetails();
+                break;
+
+            case 6:
+                cout << "\nThank You For Using Bank System!\n";
+                break;
+
+            default:
+                cout << "Invalid Choice!\n";
+        }
+
+    } while (choice != 6);
+
+    return 0;
+}
